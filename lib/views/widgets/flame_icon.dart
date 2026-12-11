@@ -4,11 +4,13 @@ import 'package:flutter_animate/flutter_animate.dart';
 class FlameIcon extends StatelessWidget {
   final bool isActive;
   final bool triggerAnimation;
+  final double size;
 
   const FlameIcon({
     super.key,
     required this.isActive,
     this.triggerAnimation = false,
+    this.size = 170,
   });
 
   @override
@@ -17,8 +19,8 @@ class FlameIcon extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     Widget iconWidget = Container(
-      width: 170,
-      height: 170,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: isActive
@@ -39,8 +41,8 @@ class FlameIcon extends StatelessWidget {
             ? [
                 BoxShadow(
                   color: const Color(0xFFFF5400).withOpacity(0.45),
-                  blurRadius: 40,
-                  spreadRadius: 8,
+                  blurRadius: size * 0.24,
+                  spreadRadius: size * 0.045,
                 ),
               ]
             : [],
@@ -48,7 +50,7 @@ class FlameIcon extends StatelessWidget {
       child: Center(
         child: Icon(
           Icons.local_fire_department_rounded,
-          size: 100,
+          size: size * (100 / 170),
           color: isActive
               ? Colors.white
               : (isDark ? Colors.white30 : Colors.black26),

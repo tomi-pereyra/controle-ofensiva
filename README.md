@@ -8,16 +8,23 @@ Aplicativo móvel minimalista em Flutter focado no acompanhamento e na manutenç
 
 ### 1. Acompanhamento da Ofensiva Diária
 - **Contador Dinâmico de Dias:** Exibe com destaque o número de dias seguidos de ofensiva.
+- **Ofensiva Inicial Personalizável:** Permite definir com quantos dias de ofensiva o usuário deseja iniciar (com opção de indicar se o dia de hoje já foi contado ou não).
 - **Ícone de Chama Animada:** Identidade visual interativa com gradiente e efeitos de pulso e brilho (*glow*), mudando de estado visual quando o registro do dia é concluído.
-- **Check-in com Toque Único:** Botão pulsante para validar o dia atual. Após o registro, o botão é desabilitado até a meia-noite do dia seguinte para evitar duplicações.
+- **Check-in Manual com Toque Único:** Botão pulsante para aumentar a ofensiva mesmo quando os objetivos do dia não foram todos marcados. Após o registro, o botão é desabilitado até a meia-noite do dia seguinte para evitar duplicações.
 - **Feedback Comemorativo:** Exibição de modal comemorativo instantâneo sempre que uma nova insígnia é conquistada.
 
-### 2. Gestão e Controle da Sequência
+### 2. Objetivos Diários e Recorrência Semanal
+- **Checklist Diário com Quadrado de Conclusão:** Adicione objetivos diários com caixa de seleção para marcar como concluído.
+- **Aumento Automático da Ofensiva:** Quando todos os objetivos agendados para o dia atual são marcados, a ofensiva aumenta automaticamente (+1). Caso algum seja desmarcado após um aumento automático no mesmo dia, o aumento é revertido.
+- **Repetição Flexível:** Configure cada objetivo para se repetir **todos os dias** ou apenas em **dias específicos da semana** (Dom, Seg, Ter, Qua, Qui, Sex, Sáb).
+- **Filtro Hoje / Todos:** Visualize rapidamente os objetivos agendados para hoje ou gerencie (edite/remova) todos os objetivos cadastrados.
+
+### 3. Gestão e Controle da Sequência
 - **Desfazer Check-in:** Opção para cancelar um registro feito por engano no mesmo dia, recalculando a pontuação e liberando o botão para novo registro.
 - **Zerar Ofensiva:** Permite reiniciar a contagem manualmente caso o usuário queira recomeçar sua sequência do zero.
-- **Validação de Ciclo de Vida do App:** Quando o app retorna do segundo plano (*resumed*), a continuidade da ofensiva é automaticamente recalculada.
+- **Validação de Ciclo de Vida do App:** Quando o app retorna do segundo plano (*resumed*), a continuidade da ofensiva e a reinicialização diária dos objetivos são automaticamente recalculadas.
 
-### 3. Sistema de Insígnias (Conquistas Nativas)
+### 4. Sistema de Insígnias (Conquistas Nativas)
 Catálogo com 7 marcos de consistência pré-programados:
 - 🥉 **Faísca Inicial (3 dias):** Início da disciplina diária.
 - ⚡ **Uma Semana Firme (7 dias):** Primeira semana completa.

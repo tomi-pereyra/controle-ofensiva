@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/daily_goal_model.dart';
 import '../models/reward_model.dart';
 
 class StorageService {
@@ -7,11 +8,28 @@ class StorageService {
   static const String _keyLastDate = 'last_checkin_date';
   static const String _keyRewards = 'custom_rewards_json';
   static const String _keyUnlockedBadges = 'unlocked_badge_ids';
+  static const String _keyDailyGoals = 'daily_goals_json';
+  static const String _keyCompletedGoalIds = 'completed_goal_ids_today';
+  static const String _keyCompletedGoalsDate = 'completed_goals_date';
+  static const String _keyAutoCompletedToday = 'auto_completed_today';
 
   late final SharedPreferences _prefs;
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
+  }
+
+  String _formatDate(DateTime date) {
+    return "${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
+  }
+
+  DateTime? _parseDate(String? dateStr) {
+    if (dateStr == null || dateStr.isEmpty) return null;
+    try {
+      return DateTime.parse(dateStr);
+    } catch (_) {
+      return null;
+    }
   }
 
   int getStreak() {
@@ -23,20 +41,16 @@ class StorageService {
   }
 
   DateTime? getLastCheckInDate() {
-    final dateStr = _prefs.getString(_keyLastDate);
-    if (dateStr == null || dateStr.isEmpty) return null;
-    try {
-      return DateTime.parse(dateStr);
-    } catch (_) {
-      return null;
-    }
+    return _parseDate(_prefs.getString(_keyLastDate));
   }
 
   Future<void> saveLastCheckInDate(DateTime date) async {
     // Salva apenas a data (YYYY-MM-DD) para evitar ruído de fuso ou horas
-    final formatted =
-        "${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
-    await _prefs.setString(_keyLastDate, formatted);
+    await _prefs.setString(_keyLastDate, _formatDate(date));
+  }
+
+  Future<void> clearLastCheckInDate() async {
+    await _prefs.remove(_keyLastDate);
   }
 
   List<String> getUnlockedBadges() {
@@ -58,5 +72,42 @@ class StorageService {
   Future<void> saveRewards(List<RewardModel> rewards) async {
     final rawList = rewards.map((r) => jsonEncode(r.toMap())).toList();
     await _prefs.setStringList(_keyRewards, rawList);
+  }
+
+  List<DailyGoalModel> getDailyGoals() {
+    final rawList = _prefs.getStringList(_keyDailyGoals) ?? [];
+    return rawList.map((item) {
+      final decoded = jsonDecode(item) as Map<String, dynamic>;
+      return DailyGoalModel.fromMap(decoded);
+    }).toList();
+  }
+
+  Future<void> saveDailyGoals(List<DailyGoalModel> goals) async {
+    final rawList = goals.map((g) => jsonEncode(g.toMap())).toList();
+    await _prefs.setStringList(_keyDailyGoals, rawList);
+  }
+
+  List<String> getCompletedGoalIds() {
+    return _prefs.getStringList(_keyCompletedGoalIds) ?? [];
+  }
+
+  Future<void> saveCompletedGoalIds(List<String> goalIds) async {
+    await _prefs.setStringList(_keyCompletedGoalIds, goalIds);
+  }
+
+  DateTime? getCompletedGoalsDate() {
+    return _parseDate(_prefs.getString(_keyCompletedGoalsDate));
+  }
+
+  Future<void> saveCompletedGoalsDate(DateTime date) async {
+    await _prefs.setString(_keyCompletedGoalsDate, _formatDate(date));
+  }
+
+  bool getAutoCompletedToday() {
+    return _prefs.getBool(_keyAutoCompletedToday) ?? false;
+  }
+
+  Future<void> saveAutoCompletedToday(bool value) async {
+    await _prefs.setBool(_keyAutoCompletedToday, value);
   }
 }
