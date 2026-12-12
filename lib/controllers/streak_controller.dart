@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/badge_model.dart';
 import '../models/daily_goal_model.dart';
+import '../models/day_history_model.dart';
 import '../models/reward_model.dart';
 import '../services/storage_service.dart';
 
@@ -31,6 +32,7 @@ class StreakController extends ChangeNotifier {
   List<DailyGoalModel> _dailyGoals = [];
   Set<String> _completedGoalIdsToday = {};
   DateTime? _completedGoalsDate;
+  Map<String, DayHistoryRecord> _historyByDate = {};
   int _idCounter = 0;
 
   StreakController(
@@ -46,10 +48,14 @@ class StreakController extends ChangeNotifier {
   List<RewardModel> get customRewards => List.unmodifiable(_customRewards);
   Set<String> get unlockedBadgeIds => Set.unmodifiable(_unlockedBadgeIds);
   List<DailyGoalModel> get allDailyGoals => List.unmodifiable(_dailyGoals);
-  List<DailyGoalModel> get todayGoals =>
-      _dailyGoals.where((goal) => goal.isScheduledForDate(currentDate)).toList();
+  List<DailyGoalModel> get todayGoals => goalsForWeekday(currentDate.weekday);
   Set<String> get completedGoalIdsToday =>
       Set.unmodifiable(_completedGoalIdsToday);
+  Map<String, DayHistoryRecord> get historyByDate =>
+      Map.unmodifiable(_historyByDate);
+
+  List<DailyGoalModel> goalsForWeekday(int weekday) =>
+      _dailyGoals.where((goal) => goal.isScheduledForWeekday(weekday)).toList();
 
   bool isGoalCompletedToday(String goalId) =>
       _completedGoalIdsToday.contains(goalId);
@@ -63,9 +69,90 @@ class StreakController extends ChangeNotifier {
         goals.every((goal) => _completedGoalIdsToday.contains(goal.id));
   }
 
+  /// Verifica se a ofensiva foi cumprida com sucesso em uma data específica
+  bool isStreakSucceededOn(DateTime date) {
+    final normalized = _normalizeDate(date);
+    if (normalized == currentDate) {
+      return _isCompletedToday;
+    }
+    final key = DayHistoryRecord.formatDateKey(normalized);
+    return _historyByDate[key]?.streakSucceeded ?? false;
+  }
+
+  /// Retorna o registro de histórico salvo para uma data específica.
+  /// Para o dia atual, retorna sempre o estado ao vivo.
+  DayHistoryRecord? getHistoryForDate(DateTime date) {
+    final normalized = _normalizeDate(date);
+    final key = DayHistoryRecord.formatDateKey(normalized);
+    if (normalized == currentDate) {
+      return _buildTodayHistoryRecord(normalized);
+    }
+    return _historyByDate[key];
+  }
+
+  /// Conta quantos dias de um mês tiveram ofensiva concluída
+  int succeededDaysInMonth(int year, int month) {
+    final daysInMonth = DateTime(year, month + 1, 0).day;
+    var count = 0;
+    for (var day = 1; day <= daysInMonth; day++) {
+      if (isStreakSucceededOn(DateTime(year, month, day))) {
+        count++;
+      }
+    }
+    return count;
+  }
+
   String _generateId() {
     _idCounter++;
     return '${_now().microsecondsSinceEpoch}_$_idCounter';
+  }
+
+  DayHistoryRecord _buildTodayHistoryRecord(DateTime today) {
+    final key = DayHistoryRecord.formatDateKey(today);
+    final goals = _dailyGoals
+        .where((goal) => goal.isScheduledForDate(today))
+        .map(
+          (goal) => GoalHistoryEntry(
+            goalId: goal.id,
+            title: goal.title,
+            completed: _completedGoalIdsToday.contains(goal.id),
+          ),
+        )
+        .toList();
+
+    return DayHistoryRecord(
+      dateKey: key,
+      streakSucceeded: _isCompletedToday,
+      goals: goals,
+    );
+  }
+
+  Future<void> _syncTodayHistory() async {
+    final today = currentDate;
+    final record = _buildTodayHistoryRecord(today);
+    _historyByDate[record.dateKey] = record;
+    await _storage.saveDayHistory(_historyByDate);
+  }
+
+  void _backfillStreakHistory({
+    required DateTime endDate,
+    required int daysCount,
+  }) {
+    final limit = daysCount.clamp(0, 365);
+    for (var i = 0; i < limit; i++) {
+      final date = endDate.subtract(Duration(days: i));
+      final key = DayHistoryRecord.formatDateKey(date);
+      final existing = _historyByDate[key];
+      if (existing == null) {
+        _historyByDate[key] = DayHistoryRecord(
+          dateKey: key,
+          streakSucceeded: true,
+          goals: const [],
+        );
+      } else if (!existing.streakSucceeded) {
+        _historyByDate[key] = existing.copyWith(streakSucceeded: true);
+      }
+    }
   }
 
   /// Inicializa o controlador carregando os dados e validando o estado da ofensiva
@@ -78,8 +165,19 @@ class StreakController extends ChangeNotifier {
     _completedGoalIdsToday = _storage.getCompletedGoalIds().toSet();
     _completedGoalsDate = _storage.getCompletedGoalsDate();
     _autoCompletedToday = _storage.getAutoCompletedToday();
+    _historyByDate = _storage.getDayHistory();
 
     _validateStreakStatus();
+
+    // Migração suave: se já havia ofensiva salva antes da criação do calendário
+    if (_historyByDate.isEmpty && _streak > 0 && _lastCheckInDate != null) {
+      _backfillStreakHistory(
+        endDate: _normalizeDate(_lastCheckInDate!),
+        daysCount: _streak,
+      );
+    }
+
+    await _syncTodayHistory();
     notifyListeners();
   }
 
@@ -166,6 +264,12 @@ class StreakController extends ChangeNotifier {
       await _storage.saveStreak(_streak);
       await _storage.saveLastCheckInDate(today);
       await _storage.saveAutoCompletedToday(false);
+      if (sanitized > 1) {
+        _backfillStreakHistory(
+          endDate: today.subtract(const Duration(days: 1)),
+          daysCount: sanitized - 1,
+        );
+      }
     } else {
       // Marca o último registro como ontem para preservar a ofensiva inicial
       // e ainda permitir aumentá-la hoje (+1).
@@ -175,6 +279,10 @@ class StreakController extends ChangeNotifier {
       await _storage.saveStreak(_streak);
       await _storage.saveLastCheckInDate(yesterday);
       await _storage.saveAutoCompletedToday(false);
+      _backfillStreakHistory(
+        endDate: yesterday,
+        daysCount: sanitized,
+      );
     }
 
     // Sincroniza insígnias já alcançadas com a ofensiva informada
@@ -190,6 +298,7 @@ class StreakController extends ChangeNotifier {
       await _storage.saveUnlockedBadges(_unlockedBadgeIds.toList());
     }
 
+    await _syncTodayHistory();
     notifyListeners();
   }
 
@@ -226,6 +335,7 @@ class StreakController extends ChangeNotifier {
       await _storage.saveUnlockedBadges(_unlockedBadgeIds.toList());
     }
 
+    await _syncTodayHistory();
     notifyListeners();
     return newlyUnlocked;
   }
@@ -246,6 +356,7 @@ class StreakController extends ChangeNotifier {
 
     _dailyGoals.add(goal);
     await _storage.saveDailyGoals(_dailyGoals);
+    await _syncTodayHistory();
     notifyListeners();
   }
 
@@ -274,6 +385,7 @@ class StreakController extends ChangeNotifier {
       await _storage.saveCompletedGoalIds(_completedGoalIdsToday.toList());
     }
 
+    await _syncTodayHistory();
     notifyListeners();
   }
 
@@ -287,6 +399,64 @@ class StreakController extends ChangeNotifier {
       await _storage.saveCompletedGoalIds(_completedGoalIdsToday.toList());
     }
 
+    await _syncTodayHistory();
+    notifyListeners();
+  }
+
+  /// Reordena a prioridade global de todos os objetivos diários
+  Future<void> reorderAllDailyGoals(int oldIndex, int newIndex) async {
+    if (oldIndex < 0 || oldIndex >= _dailyGoals.length) return;
+    if (newIndex > oldIndex) {
+      newIndex -= 1;
+    }
+    if (newIndex < 0 ||
+        newIndex >= _dailyGoals.length ||
+        oldIndex == newIndex) {
+      return;
+    }
+
+    final moved = _dailyGoals.removeAt(oldIndex);
+    _dailyGoals.insert(newIndex, moved);
+
+    await _storage.saveDailyGoals(_dailyGoals);
+    await _syncTodayHistory();
+    notifyListeners();
+  }
+
+  /// Reordena a prioridade dos objetivos ativos em um dia específico da semana,
+  /// preservando a posição relativa dos objetivos de outros dias.
+  Future<void> reorderDailyGoalsForWeekday(
+    int weekday,
+    int oldIndex,
+    int newIndex,
+  ) async {
+    final matchingIndices = <int>[];
+    for (var i = 0; i < _dailyGoals.length; i++) {
+      if (_dailyGoals[i].isScheduledForWeekday(weekday)) {
+        matchingIndices.add(i);
+      }
+    }
+
+    if (oldIndex < 0 || oldIndex >= matchingIndices.length) return;
+    if (newIndex > oldIndex) {
+      newIndex -= 1;
+    }
+    if (newIndex < 0 ||
+        newIndex >= matchingIndices.length ||
+        oldIndex == newIndex) {
+      return;
+    }
+
+    final subset = [for (final idx in matchingIndices) _dailyGoals[idx]];
+    final moved = subset.removeAt(oldIndex);
+    subset.insert(newIndex, moved);
+
+    for (var i = 0; i < matchingIndices.length; i++) {
+      _dailyGoals[matchingIndices[i]] = subset[i];
+    }
+
+    await _storage.saveDailyGoals(_dailyGoals);
+    await _syncTodayHistory();
     notifyListeners();
   }
 
@@ -335,6 +505,7 @@ class StreakController extends ChangeNotifier {
       );
     }
 
+    await _syncTodayHistory();
     notifyListeners();
     return GoalToggleResult(isCompleted: nowCompleted);
   }
@@ -372,6 +543,10 @@ class StreakController extends ChangeNotifier {
   /// Força revalidação (por exemplo, quando o app volta do background)
   void refreshStatus() {
     _validateStreakStatus();
+    final today = currentDate;
+    final record = _buildTodayHistoryRecord(today);
+    _historyByDate[record.dateKey] = record;
+    _storage.saveDayHistory(_historyByDate);
     notifyListeners();
   }
 
@@ -396,6 +571,7 @@ class StreakController extends ChangeNotifier {
 
     await _storage.saveStreak(_streak);
     await _storage.saveAutoCompletedToday(false);
+    await _syncTodayHistory();
     notifyListeners();
   }
 
@@ -409,6 +585,7 @@ class StreakController extends ChangeNotifier {
     await _storage.saveStreak(0);
     await _storage.clearLastCheckInDate();
     await _storage.saveAutoCompletedToday(false);
+    await _syncTodayHistory();
     notifyListeners();
   }
 }

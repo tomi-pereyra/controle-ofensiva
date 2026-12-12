@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/daily_goal_model.dart';
+import '../models/day_history_model.dart';
 import '../models/reward_model.dart';
 
 class StorageService {
@@ -12,6 +13,7 @@ class StorageService {
   static const String _keyCompletedGoalIds = 'completed_goal_ids_today';
   static const String _keyCompletedGoalsDate = 'completed_goals_date';
   static const String _keyAutoCompletedToday = 'auto_completed_today';
+  static const String _keyDayHistory = 'day_history_json';
 
   late final SharedPreferences _prefs;
 
@@ -109,5 +111,35 @@ class StorageService {
 
   Future<void> saveAutoCompletedToday(bool value) async {
     await _prefs.setBool(_keyAutoCompletedToday, value);
+  }
+
+  Map<String, DayHistoryRecord> getDayHistory() {
+    final raw = _prefs.getString(_keyDayHistory);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return {};
+      final result = <String, DayHistoryRecord>{};
+      for (final entry in decoded.entries) {
+        if (entry.key is String && entry.value is Map) {
+          final record = DayHistoryRecord.fromMap(
+            Map<String, dynamic>.from(entry.value as Map),
+          );
+          if (record.dateKey.isNotEmpty) {
+            result[entry.key as String] = record;
+          }
+        }
+      }
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> saveDayHistory(Map<String, DayHistoryRecord> history) async {
+    final serialized = {
+      for (final entry in history.entries) entry.key: entry.value.toMap(),
+    };
+    await _prefs.setString(_keyDayHistory, jsonEncode(serialized));
   }
 }

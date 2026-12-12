@@ -164,4 +164,108 @@ void main() {
     expect(find.text('Corrida de domingo'), findsOneWidget);
     expect(find.text('Dom • Outro dia'), findsOneWidget);
   });
+
+  testWidgets(
+      'aba Semana exibe objetivos ativos e permite arrastar mantendo apertado para ordenar por prioridade',
+      (tester) async {
+    setMobileViewport(tester);
+    final controller = await setupController(DateTime(2026, 12, 12, 10, 0));
+    await controller.addDailyGoal(
+      title: 'Objetivo A',
+      repeatDays: DailyGoalModel.allDays,
+    );
+    await controller.addDailyGoal(
+      title: 'Objetivo B',
+      repeatDays: DailyGoalModel.allDays,
+    );
+
+    await tester.pumpWidget(StreakApp(controller: controller));
+    await pumpAnimation(tester, const Duration(milliseconds: 100));
+
+    // Navega para a aba Semana
+    await tester.tap(find.text('Semana'));
+    await pumpAnimation(tester, const Duration(milliseconds: 200));
+
+    expect(find.text('Semana Ativa'), findsOneWidget);
+    expect(find.text('Domingo'), findsOneWidget);
+    expect(find.text('Objetivo A'), findsWidgets);
+    expect(find.text('Objetivo B'), findsWidgets);
+
+    // Alterna para a lista de Prioridade para testar o gesto de manter apertado e arrastar
+    await tester.tap(find.text('Prioridade (2)'));
+    await pumpAnimation(tester, const Duration(milliseconds: 200));
+
+    final firstPos = tester.getCenter(find.text('Objetivo A'));
+    final secondPos = tester.getCenter(find.text('Objetivo B'));
+
+    // Mantém apertado Objetivo B (kLongPressTimeout) e arrasta para cima de Objetivo A
+    final gesture = await tester.startGesture(secondPos);
+    await tester.pump(const Duration(milliseconds: 600));
+    final totalDeltaY = (firstPos.dy - 40) - secondPos.dy;
+    for (var step = 0; step < 5; step++) {
+      await gesture.moveBy(Offset(0, totalDeltaY / 5));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await gesture.up();
+    await pumpAnimation(tester, const Duration(milliseconds: 400));
+
+    expect(
+      controller.allDailyGoals.map((g) => g.title),
+      ['Objetivo B', 'Objetivo A'],
+    );
+  });
+
+  testWidgets(
+      'aba Histórico destaca em laranja o número do dia concluído e abre os objetivos ao clicar',
+      (tester) async {
+    setMobileViewport(tester);
+    // Sábado, 12 de dezembro de 2026
+    final controller = await setupController(DateTime(2026, 12, 12, 10, 0));
+    await controller.addDailyGoal(
+      title: 'Estudar Flutter',
+      repeatDays: DailyGoalModel.allDays,
+    );
+    await controller.addDailyGoal(
+      title: 'Fazer caminhada',
+      repeatDays: DailyGoalModel.allDays,
+    );
+
+    // Cumpre apenas o primeiro objetivo e garante a ofensiva manualmente
+    await controller.toggleDailyGoal(controller.todayGoals[0].id);
+    await controller.performCheckIn();
+
+    await tester.pumpWidget(StreakApp(controller: controller));
+    await pumpAnimation(tester, const Duration(milliseconds: 100));
+
+    // Abre a aba Histórico
+    await tester.tap(find.text('Histórico'));
+    await pumpAnimation(tester, const Duration(milliseconds: 250));
+
+    expect(find.text('Dezembro 2026'), findsOneWidget);
+
+    // Dia 12 (concluído) deve exibir o número na cor laranja (#FF5400)
+    final day12Cell = find.byKey(const ValueKey('calendar_day_2026_12_12'));
+    expect(day12Cell, findsOneWidget);
+    final day12Text = tester.widget<Text>(
+      find.descendant(of: day12Cell, matching: find.text('12')),
+    );
+    expect(day12Text.style?.color, const Color(0xFFFF5400));
+
+    // Dia 10 (não concluído) não deve estar em laranja
+    final day10Cell = find.byKey(const ValueKey('calendar_day_2026_12_10'));
+    final day10Text = tester.widget<Text>(
+      find.descendant(of: day10Cell, matching: find.text('10')),
+    );
+    expect(day10Text.style?.color, isNot(const Color(0xFFFF5400)));
+
+    // Clica no dia 12 e confere os objetivos e status de cumprimento
+    await tester.tap(day12Cell);
+    await pumpAnimation(tester);
+
+    expect(find.text('Ofensiva concluída neste dia'), findsOneWidget);
+    expect(find.text('Estudar Flutter'), findsOneWidget);
+    expect(find.text('Fazer caminhada'), findsOneWidget);
+    expect(find.text('Cumprido'), findsOneWidget);
+    expect(find.text('Não cumprido'), findsOneWidget);
+  });
 }

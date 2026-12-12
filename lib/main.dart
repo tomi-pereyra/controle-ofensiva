@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'controllers/streak_controller.dart';
 import 'services/storage_service.dart';
+import 'views/history_screen.dart';
 import 'views/home_screen.dart';
 import 'views/rewards_screen.dart';
+import 'views/week_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -89,6 +91,8 @@ class _MainNavigationState extends State<MainNavigation>
   Widget build(BuildContext context) {
     final screens = [
       HomeScreen(controller: widget.controller),
+      WeekScreen(controller: widget.controller),
+      HistoryScreen(controller: widget.controller),
       RewardsScreen(controller: widget.controller),
     ];
 
@@ -103,12 +107,34 @@ class _MainNavigationState extends State<MainNavigation>
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.local_fire_department_outlined),
-            selectedIcon: Icon(Icons.local_fire_department_rounded, color: Color(0xFFFF5400)),
+            selectedIcon: Icon(
+              Icons.local_fire_department_rounded,
+              color: Color(0xFFFF5400),
+            ),
             label: 'Ofensiva',
           ),
           NavigationDestination(
+            icon: Icon(Icons.view_week_outlined),
+            selectedIcon: Icon(
+              Icons.view_week_rounded,
+              color: Color(0xFFFF5400),
+            ),
+            label: 'Semana',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(
+              Icons.calendar_month_rounded,
+              color: Color(0xFFFF5400),
+            ),
+            label: 'Histórico',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.emoji_events_outlined),
-            selectedIcon: Icon(Icons.emoji_events_rounded, color: Color(0xFFFF5400)),
+            selectedIcon: Icon(
+              Icons.emoji_events_rounded,
+              color: Color(0xFFFF5400),
+            ),
             label: 'Recompensas',
           ),
         ],

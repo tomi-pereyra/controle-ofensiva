@@ -19,12 +19,20 @@ Aplicativo móvel minimalista em Flutter focado no acompanhamento e na manutenç
 - **Repetição Flexível:** Configure cada objetivo para se repetir **todos os dias** ou apenas em **dias específicos da semana** (Dom, Seg, Ter, Qua, Qui, Sex, Sáb).
 - **Filtro Hoje / Todos:** Visualize rapidamente os objetivos agendados para hoje ou gerencie (edite/remova) todos os objetivos cadastrados.
 
-### 3. Gestão e Controle da Sequência
+### 3. Aba Semana Ativa e Prioridade por Arraste
+- **Visão Completa da Semana:** Exibe todos os objetivos ativos agendados para cada dia da semana (`Domingo` a `Sábado`), com opção de filtrar por dia ou ver a lista de prioridade global.
+- **Ordenação por Prioridade (Segurar e Arrastar):** Mantenha pressionado qualquer objetivo e arraste para cima ou para baixo para reorganizar a ordem de prioridade, sincronizada automaticamente na tela inicial.
+
+### 4. Histórico em Calendário
+- **Calendário Mensal:** Mostra os dias do mês com navegação entre meses e destaque em **laranja** nos números dos dias em que a ofensiva deu certo.
+- **Detalhes do Dia:** Ao tocar em qualquer dia no calendário, abre um painel exibindo todos os objetivos daquele dia e indicando individualmente quais foram **Cumpridos** e quais **Não foram cumpridos**.
+
+### 5. Gestão e Controle da Sequência
 - **Desfazer Check-in:** Opção para cancelar um registro feito por engano no mesmo dia, recalculando a pontuação e liberando o botão para novo registro.
 - **Zerar Ofensiva:** Permite reiniciar a contagem manualmente caso o usuário queira recomeçar sua sequência do zero.
 - **Validação de Ciclo de Vida do App:** Quando o app retorna do segundo plano (*resumed*), a continuidade da ofensiva e a reinicialização diária dos objetivos são automaticamente recalculadas.
 
-### 4. Sistema de Insígnias (Conquistas Nativas)
+### 6. Sistema de Insígnias (Conquistas Nativas)
 Catálogo com 7 marcos de consistência pré-programados:
 - 🥉 **Faísca Inicial (3 dias):** Início da disciplina diária.
 - ⚡ **Uma Semana Firme (7 dias):** Primeira semana completa.
@@ -34,17 +42,17 @@ Catálogo com 7 marcos de consistência pré-programados:
 - 🌟 **Centenário Lendário (100 dias):** Marca de 100 dias seguidos.
 - 💎 **Lenda Anual (365 dias):** Um ano inteiro sem falhar.
 
-### 4. Metas e Recompensas Personalizadas
+### 7. Metas e Recompensas Personalizadas
 - **Criação de Metas Próprias:** Permite cadastrar incentivos com título, dias alvo e ícone temático (ex.: *"Jantar especial ao completar 15 dias"*).
 - **Barra de Progresso Dinâmica:** Acompanhamento visual da porcentagem concluída para cada recompensa cadastrada.
 - **Sinalização de Conquista:** Quando a ofensiva atinge ou ultrapassa a meta, a recompensa é destacada visualmente.
 - **Exclusão de Metas:** Possibilidade de remover qualquer recompensa customizada.
 
-### 5. Persistência e Modo Offline
+### 8. Persistência e Modo Offline
 - **100% Offline:** Não necessita de cadastro, login ou conexão com a internet.
-- **Armazenamento Local:** Todas as informações (ofensiva, datas, insígnias desbloqueadas e recompensas) são persistidas localmente no dispositivo.
+- **Armazenamento Local:** Todas as informações (ofensiva, datas, insígnias desbloqueadas, objetivos e histórico diário) são persistidas localmente no dispositivo.
 
-### 6. Design e Acessibilidade
+### 9. Design e Acessibilidade
 - **Material 3:** Interface moderna seguindo as diretrizes de design do Material You.
 - **Tema Claro e Escuro:** Suporte automático ao tema do sistema operacional (*Dark Mode* nativo).
 

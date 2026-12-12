@@ -234,4 +234,136 @@ void main() {
       expect(controller.allDailyGoals, isEmpty);
     });
   });
+
+  group('Prioridade e ordenação semanal', () {
+    test('reordena prioridade global e persiste no armazenamento', () async {
+      await controller.addDailyGoal(
+        title: 'Primeiro',
+        repeatDays: DailyGoalModel.allDays,
+      );
+      await controller.addDailyGoal(
+        title: 'Segundo',
+        repeatDays: DailyGoalModel.allDays,
+      );
+      await controller.addDailyGoal(
+        title: 'Terceiro',
+        repeatDays: DailyGoalModel.allDays,
+      );
+
+      // Arrasta Terceiro (2) para o topo (0)
+      await controller.reorderAllDailyGoals(2, 0);
+      expect(
+        controller.allDailyGoals.map((g) => g.title),
+        ['Terceiro', 'Primeiro', 'Segundo'],
+      );
+
+      // Arrasta Terceiro (0) para o final (newIndex = 3 no padrão ReorderableList)
+      await controller.reorderAllDailyGoals(0, 3);
+      expect(
+        controller.allDailyGoals.map((g) => g.title),
+        ['Primeiro', 'Segundo', 'Terceiro'],
+      );
+
+      // Verifica persistência
+      await controller.reorderAllDailyGoals(1, 0);
+      final reloaded = await createController();
+      expect(
+        reloaded.allDailyGoals.map((g) => g.title),
+        ['Segundo', 'Primeiro', 'Terceiro'],
+      );
+    });
+
+    test(
+        'reordena objetivos de um dia específico preservando objetivos de outros dias',
+        () async {
+      await controller.addDailyGoal(
+        title: 'Seg A',
+        repeatDays: const [DateTime.monday, DateTime.wednesday],
+      );
+      await controller.addDailyGoal(
+        title: 'Ter B',
+        repeatDays: const [DateTime.tuesday],
+      );
+      await controller.addDailyGoal(
+        title: 'Seg C',
+        repeatDays: const [DateTime.monday],
+      );
+      await controller.addDailyGoal(
+        title: 'Seg D',
+        repeatDays: const [DateTime.monday, DateTime.friday],
+      );
+
+      // Na segunda: [Seg A, Seg C, Seg D] -> move Seg D (2) para o topo (0)
+      await controller.reorderDailyGoalsForWeekday(DateTime.monday, 2, 0);
+
+      expect(
+        controller.goalsForWeekday(DateTime.monday).map((g) => g.title),
+        ['Seg D', 'Seg A', 'Seg C'],
+      );
+      // Ter B permanece exatamente no índice 1 global
+      expect(controller.allDailyGoals[1].title, 'Ter B');
+    });
+  });
+
+  group('Histórico de calendário', () {
+    test(
+        'registra dia com ofensiva concluída e preserva status dos objetivos ao mudar de dia',
+        () async {
+      await controller.addDailyGoal(
+        title: 'Beber água',
+        repeatDays: DailyGoalModel.allDays,
+      );
+      await controller.addDailyGoal(
+        title: 'Ler 10 páginas',
+        repeatDays: DailyGoalModel.allDays,
+      );
+
+      // Marca apenas o primeiro objetivo e faz check-in manual
+      await controller.toggleDailyGoal(controller.todayGoals[0].id);
+      await controller.performCheckIn();
+
+      final day1 = DateTime(2026, 12, 11);
+      expect(controller.isStreakSucceededOn(day1), isTrue);
+      expect(controller.succeededDaysInMonth(2026, 12), 1);
+
+      final day1Record = controller.getHistoryForDate(day1);
+      expect(day1Record, isNotNull);
+      expect(day1Record!.streakSucceeded, isTrue);
+      expect(day1Record.goals.length, 2);
+      expect(day1Record.goals[0].title, 'Beber água');
+      expect(day1Record.goals[0].completed, isTrue);
+      expect(day1Record.goals[1].title, 'Ler 10 páginas');
+      expect(day1Record.goals[1].completed, isFalse);
+
+      // Avança para o dia seguinte e remove um objetivo
+      fakeNow = DateTime(2026, 12, 12, 9, 0);
+      controller.refreshStatus();
+      await controller.removeDailyGoal(controller.allDailyGoals[1].id);
+
+      // Histórico do dia anterior permanece intacto mesmo após recarregar
+      final reloaded = await createController();
+      final persistedDay1 = reloaded.getHistoryForDate(day1);
+      expect(persistedDay1, isNotNull);
+      expect(persistedDay1!.streakSucceeded, isTrue);
+      expect(persistedDay1.goals.length, 2);
+      expect(persistedDay1.goals[0].completed, isTrue);
+      expect(persistedDay1.goals[1].completed, isFalse);
+
+      // Dia atual ainda não concluído
+      expect(reloaded.isStreakSucceededOn(DateTime(2026, 12, 12)), isFalse);
+    });
+
+    test('preenche dias anteriores no histórico ao definir ofensiva inicial',
+        () async {
+      await controller.setInitialStreak(3);
+
+      // Hoje é 11/12 (pendente); dias 10, 09 e 08 ficam marcados como concluídos
+      expect(controller.isStreakSucceededOn(DateTime(2026, 12, 11)), isFalse);
+      expect(controller.isStreakSucceededOn(DateTime(2026, 12, 10)), isTrue);
+      expect(controller.isStreakSucceededOn(DateTime(2026, 12, 9)), isTrue);
+      expect(controller.isStreakSucceededOn(DateTime(2026, 12, 8)), isTrue);
+      expect(controller.isStreakSucceededOn(DateTime(2026, 12, 7)), isFalse);
+      expect(controller.succeededDaysInMonth(2026, 12), 3);
+    });
+  });
 }
